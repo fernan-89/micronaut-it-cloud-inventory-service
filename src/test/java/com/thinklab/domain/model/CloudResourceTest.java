@@ -1,5 +1,6 @@
 package com.thinklab.domain.model;
 
+import com.thinklab.kit.promises.Promise;
 import com.thinklab.domain.model.CloudResource.Kind;
 import com.thinklab.domain.model.CloudResource.Presence;
 import com.thinklab.domain.model.CloudResource.Provider;
