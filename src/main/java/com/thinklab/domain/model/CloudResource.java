@@ -1,5 +1,6 @@
 package com.thinklab.domain.model;
 
+import com.thinklab.kit.promises.Promise;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Collections;

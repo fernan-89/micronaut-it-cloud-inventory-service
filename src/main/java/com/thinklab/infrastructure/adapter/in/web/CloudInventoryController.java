@@ -1,7 +1,7 @@
 package com.thinklab.infrastructure.adapter.in.web;
 
 import com.thinklab.application.dto.request.ReportResourceRequest;
-import com.thinklab.application.dto.response.PromiseResponse;
+import com.thinklab.kit.promises.PromiseResponse;
 import com.thinklab.application.dto.response.ResourceResponse;
 import com.thinklab.application.dto.response.ResourceSummaryResponse;
 import com.thinklab.application.usecase.RetrievePromisesUseCase;

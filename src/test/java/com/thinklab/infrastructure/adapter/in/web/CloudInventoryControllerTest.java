@@ -7,7 +7,7 @@ import com.thinklab.application.usecase.ReportResourceUseCase;
 import com.thinklab.application.usecase.ReportResourceUseCase.Reported;
 import com.thinklab.application.usecase.RetrieveResourceSummaryUseCase;
 import com.thinklab.application.usecase.RetrievePromisesUseCase;
-import com.thinklab.application.dto.response.PromiseResponse;
+import com.thinklab.kit.promises.PromiseResponse;
 import com.thinklab.application.usecase.RetrieveResourceUseCase;
 import com.thinklab.application.usecase.RetrieveResourcesUseCase;
 import com.thinklab.domain.model.CloudResource.Kind;
