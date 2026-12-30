@@ -17,6 +17,7 @@ import com.thinklab.domain.model.CloudResource.Provider;
 import com.thinklab.domain.model.CloudResource.State;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.CloudResourceDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.CloudResourceDocument.CloudResourcePersistenceMapper;
+import com.thinklab.kit.data.ServiceDatabase;
 import org.bson.BsonDocument;
 import org.bson.BsonObjectId;
 import org.bson.conversions.Bson;
@@ -60,7 +61,6 @@ class CloudResourceMongoAdapterTest {
         MongoDatabase database = mock(MongoDatabase.class);
         collection = mock(MongoCollection.class);
         when(client.getDatabase("inv_test")).thenReturn(database);
-        when(client.getDatabase("thinklab_it_cloud_inventory_db")).thenReturn(database);
         when(database.getCollection("cloud_resources", CloudResourceDocument.class)).thenReturn(collection);
         when(collection.withCodecRegistry(any())).thenReturn(collection);
         this.client = client;
@@ -128,17 +128,16 @@ class CloudResourceMongoAdapterTest {
     }
 
     @Test
-    @DisplayName("create answers the resource; a duplicate key is a DuplicateResourceException and any other error passes through; the URI must not be null")
+    @DisplayName("create answers the resource; a duplicate key is a DuplicateResourceException and any other error passes through")
     void create() {
         CloudResource resource = resource();
         when(collection.insertOne(any(CloudResourceDocument.class))).thenReturn(Mono.just(InsertOneResult.acknowledged(new BsonObjectId(new ObjectId()))))
                 .thenReturn(Mono.error(writeError(11000))).thenReturn(Mono.error(writeError(1)));
-        CloudResourceMongoRepositoryAdapter adapter = new CloudResourceMongoRepositoryAdapter(client, URI);
+        CloudResourceMongoRepositoryAdapter adapter = new CloudResourceMongoRepositoryAdapter(new ServiceDatabase(client, URI));
 
         StepVerifier.create(adapter.create(resource)).expectNext(resource).verifyComplete();
         StepVerifier.create(adapter.create(resource)).expectError(DuplicateResourceException.class).verify();
         StepVerifier.create(adapter.create(resource)).expectError(MongoWriteException.class).verify();
-        assertThrows(NullPointerException.class, () -> new CloudResourceMongoRepositoryAdapter(client, null));
     }
 
     @Test
@@ -146,7 +145,7 @@ class CloudResourceMongoAdapterTest {
     void save() {
         CloudResource resource = resource();
         when(collection.updateOne(any(Bson.class), any(Bson.class))).thenReturn(Mono.just(UpdateResult.acknowledged(1, 1L, null)));
-        CloudResourceMongoRepositoryAdapter adapter = new CloudResourceMongoRepositoryAdapter(client, "mongodb://localhost:27017");
+        CloudResourceMongoRepositoryAdapter adapter = new CloudResourceMongoRepositoryAdapter(new ServiceDatabase(client, URI));
 
         StepVerifier.create(adapter.save(resource)).verifyComplete();
 
@@ -162,7 +161,7 @@ class CloudResourceMongoAdapterTest {
     void lookups() {
         CloudResource resource = resource();
         finds(resource);
-        CloudResourceMongoRepositoryAdapter adapter = new CloudResourceMongoRepositoryAdapter(client, URI);
+        CloudResourceMongoRepositoryAdapter adapter = new CloudResourceMongoRepositoryAdapter(new ServiceDatabase(client, URI));
 
         StepVerifier.create(adapter.findById(resource.getId(), tenant)).assertNext(found -> assertEquals(resource.getId(), found.getId())).verifyComplete();
         StepVerifier.create(adapter.findByKey(tenant, Provider.AWS, resource.getAccountId(), "i-0abc")).expectNextCount(1).verifyComplete();
@@ -179,7 +178,7 @@ class CloudResourceMongoAdapterTest {
     void list() {
         CloudResource resource = resource();
         FindPublisher<CloudResourceDocument> publisher = finds(resource);
-        CloudResourceMongoRepositoryAdapter adapter = new CloudResourceMongoRepositoryAdapter(client, URI);
+        CloudResourceMongoRepositoryAdapter adapter = new CloudResourceMongoRepositoryAdapter(new ServiceDatabase(client, URI));
 
         StepVerifier.create(adapter.findAll(tenant, null, null, null, null, null, 5)).expectNextCount(1).verifyComplete();
         StepVerifier.create(adapter.findAll(tenant, resource.getAccountId(), Provider.AWS, Kind.COMPUTE, "us-east-1", State.RUNNING, 7)).expectNextCount(1).verifyComplete();
@@ -198,7 +197,7 @@ class CloudResourceMongoAdapterTest {
     @DisplayName("the presence is asked of the store: missing is not terminated and seen before the moment, present is not terminated and seen then or later, gone is terminated")
     void presenceInTheStore() {
         finds(resource());
-        CloudResourceMongoRepositoryAdapter adapter = new CloudResourceMongoRepositoryAdapter(client, URI);
+        CloudResourceMongoRepositoryAdapter adapter = new CloudResourceMongoRepositoryAdapter(new ServiceDatabase(client, URI));
         Instant cutoff = Instant.parse("2026-10-08T12:00:00Z");
 
         StepVerifier.create(adapter.findAll(tenant, null, null, null, null, null, Presence.MISSING, cutoff, 5)).expectNextCount(1).verifyComplete();
@@ -219,7 +218,7 @@ class CloudResourceMongoAdapterTest {
     @DisplayName("the resources changed since a moment are the tenant's, updated at or after it, most recently changed first and limited")
     void changedSince() {
         FindPublisher<CloudResourceDocument> publisher = finds(resource());
-        CloudResourceMongoRepositoryAdapter adapter = new CloudResourceMongoRepositoryAdapter(client, URI);
+        CloudResourceMongoRepositoryAdapter adapter = new CloudResourceMongoRepositoryAdapter(new ServiceDatabase(client, URI));
 
         StepVerifier.create(adapter.findChangedSince(tenant, Instant.parse("2026-10-01T00:00:00Z"), 7)).expectNextCount(1).verifyComplete();
 
