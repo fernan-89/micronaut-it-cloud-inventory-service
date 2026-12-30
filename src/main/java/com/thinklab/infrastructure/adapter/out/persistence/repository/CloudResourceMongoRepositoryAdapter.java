@@ -1,12 +1,8 @@
 package com.thinklab.infrastructure.adapter.out.persistence.repository;
 
-import com.mongodb.ConnectionString;
-import com.mongodb.MongoClientSettings;
-import com.mongodb.MongoWriteException;
 import com.mongodb.client.model.Filters;
 import com.mongodb.client.model.Sorts;
 import com.mongodb.client.model.Updates;
-import com.mongodb.reactivestreams.client.MongoClient;
 import com.mongodb.reactivestreams.client.MongoCollection;
 import com.thinklab.domain.exception.DuplicateResourceException;
 import com.thinklab.domain.model.CloudResource;
@@ -17,11 +13,9 @@ import com.thinklab.domain.model.CloudResource.State;
 import com.thinklab.domain.repository.CloudResourceRepository;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.CloudResourceDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.CloudResourceDocument.CloudResourcePersistenceMapper;
-import io.micronaut.context.annotation.Property;
+import com.thinklab.kit.data.MongoFailures;
+import com.thinklab.kit.data.ServiceDatabase;
 import jakarta.inject.Singleton;
-import org.bson.codecs.configuration.CodecRegistries;
-import org.bson.codecs.configuration.CodecRegistry;
-import org.bson.codecs.pojo.PojoCodecProvider;
 import org.bson.conversions.Bson;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -29,7 +23,6 @@ import reactor.core.publisher.Mono;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -40,36 +33,25 @@ import java.util.UUID;
 @Singleton
 public class CloudResourceMongoRepositoryAdapter implements CloudResourceRepository {
 
-    static final String DEFAULT_DATABASE = "thinklab_it_cloud_inventory_db";
     static final String COLLECTION_NAME = "cloud_resources";
-    static final int DUPLICATE_KEY = 11000;
     private static final String FIELD_ID = "_id";
     private static final String FIELD_ORGANISATION = "organisationId";
 
-    private static final CodecRegistry POJO_CODEC_REGISTRY = CodecRegistries.fromRegistries(
-            MongoClientSettings.getDefaultCodecRegistry(),
-            CodecRegistries.fromProviders(PojoCodecProvider.builder().automatic(true).build())
-    );
+    private final ServiceDatabase database;
 
-    private final MongoClient mongoClient;
-    private final String database;
-
-    public CloudResourceMongoRepositoryAdapter(MongoClient mongoClient, @Property(name = "mongodb.uri") String mongoUri) {
-        this.mongoClient = mongoClient;
-        String configured = new ConnectionString(Objects.requireNonNull(mongoUri, "mongodb.uri cannot be null.")).getDatabase();
-        this.database = configured != null ? configured : DEFAULT_DATABASE;
+    public CloudResourceMongoRepositoryAdapter(ServiceDatabase database) {
+        this.database = database;
     }
 
     private MongoCollection<CloudResourceDocument> getCollection() {
-        return mongoClient.getDatabase(database).getCollection(COLLECTION_NAME, CloudResourceDocument.class).withCodecRegistry(POJO_CODEC_REGISTRY);
+        return database.collection(COLLECTION_NAME, CloudResourceDocument.class);
     }
 
     @Override
     public Mono<CloudResource> create(CloudResource resource) {
         return Mono.from(getCollection().insertOne(CloudResourcePersistenceMapper.toDocument(resource)))
                 .map(result -> resource)
-                .onErrorMap(MongoWriteException.class, error -> error.getError().getCode() == DUPLICATE_KEY
-                        ? new DuplicateResourceException("The resource " + resource.getExternalId() + " is already in the inventory.") : error);
+                .onErrorMap(MongoFailures::isDuplicateKey, error -> new DuplicateResourceException("The resource " + resource.getExternalId() + " is already in the inventory."));
     }
 
     @Override
